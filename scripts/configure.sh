@@ -18,6 +18,26 @@ def credential_keys():
 def project_credential_key():
  return os.environ.get(project_key_name) or random_credential_key()
 
+# IAM is optional, so every setting is written even when blank: the operator
+# fills the empty values in, and the IAM section stays discoverable instead of
+# appearing only on deployments that already exported them.
+iam_defaults={
+ 'AGENTFLOW_IAM_AUTHORIZE_URL': '',
+ 'AGENTFLOW_IAM_TOKEN_URL': '',
+ 'AGENTFLOW_IAM_USERINFO_URL': '',
+ 'AGENTFLOW_IAM_CLIENT_ID': '',
+ 'AGENTFLOW_IAM_CLIENT_SECRET': '',
+ 'AGENTFLOW_IAM_SCOPES': '',
+ 'AGENTFLOW_IAM_REDIRECT_URL': '',
+ 'AGENTFLOW_IAM_PROVIDER_NAME': 'IAM',
+ 'AGENTFLOW_IAM_SUBJECT_CLAIM': 'sub',
+ 'AGENTFLOW_IAM_LOGIN_CLAIM': 'preferred_username',
+ 'AGENTFLOW_IAM_NAME_CLAIM': 'name',
+ 'AGENTFLOW_IAM_TOKEN_AUTH_METHOD': 'client_secret_basic',
+ 'AGENTFLOW_IAM_AUTO_PROVISION': 'signup',
+ 'AGENTFLOW_IAM_LINK_EXISTING': 'true',
+}
+
 def configure_project_credential(text):
  matches = list(re.finditer(rf'(?m)^[ \t]*(?:export[ \t]+)?{project_key_name}[ \t]*=([^\r\n]*)', text))
  if not matches:
@@ -54,6 +74,15 @@ if p.exists():
   if 'AGENTFLOW_CREDENTIAL_KEYS=' not in text:
    text += f'\nAGENTFLOW_CREDENTIAL_KEYS={shlex.quote(credential_keys())}\n'
    added.append('AGENTFLOW_CREDENTIAL_KEYS')
+  # An installation created before IAM existed keeps its .env; append the IAM
+  # keys as blanks so the operator can fill them in without regenerating the
+  # file (which would rotate every secret).
+  iam_missing=[(name, default) for name, default in iam_defaults.items()
+   if not re.search(rf'(?m)^[ \t]*(?:export[ \t]+)?{name}[ \t]*=', text)]
+  if iam_missing:
+   text = text.rstrip('\n') + '\n' + ''.join(
+    f'{name}={shlex.quote(default)}\n' for name, default in iam_missing)
+   added.extend(name for name, _ in iam_missing)
  configured = configure_project_credential(text)
  if configured != text:
   added.append(project_key_name)
@@ -94,25 +123,16 @@ else:
   'AGENTFLOW_GITHUB_CLIENT_ID': '',
   'AGENTFLOW_BROWSER': '',
   'AGENTFLOW_BROWSER_IMAGE': '',
-  'AGENTFLOW_IAM_AUTHORIZE_URL': '',
-  'AGENTFLOW_IAM_TOKEN_URL': '',
-  'AGENTFLOW_IAM_USERINFO_URL': '',
-  'AGENTFLOW_IAM_CLIENT_ID': '',
-  'AGENTFLOW_IAM_CLIENT_SECRET': '',
-  'AGENTFLOW_IAM_SCOPES': '',
-  'AGENTFLOW_IAM_REDIRECT_URL': '',
-  'AGENTFLOW_IAM_PROVIDER_NAME': 'IAM',
-  'AGENTFLOW_IAM_SUBJECT_CLAIM': 'sub',
-  'AGENTFLOW_IAM_LOGIN_CLAIM': 'preferred_username',
-  'AGENTFLOW_IAM_NAME_CLAIM': 'name',
-  'AGENTFLOW_IAM_TOKEN_AUTH_METHOD': 'client_secret_basic',
-  'AGENTFLOW_IAM_AUTO_PROVISION': 'signup',
-  'AGENTFLOW_IAM_LINK_EXISTING': 'true',
  }
  for name, default in defaults.items():
   value=os.environ.get(name)
   if value and value != default:
    data[name]=value
+ # IAM is optional, so every setting is written even when blank: the operator
+ # fills the empty values in, and the IAM section stays discoverable instead of
+ # appearing only on deployments that already exported them.
+ for name, default in iam_defaults.items():
+  data[name]=os.environ.get(name) or default
  if offline in ('0', '1'):
   data['LOOPFORGE_OFFLINE']=offline
  fd=os.open(str(p),os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
