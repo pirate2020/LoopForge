@@ -651,3 +651,40 @@ func TestIAMLoginNameSanitization(t *testing.T) {
 		t.Fatalf("display name length = %d", len([]rune(got)))
 	}
 }
+
+// A disabled account closes every sign-in path, IAM included. The password form
+// already refuses it; the external-identity resolver must do the same or a
+// disabled teammate could sign straight back in through IAM.
+func TestIAMRejectsDisabledAccount(t *testing.T) {
+	srv := newIAMMockIdP(t, `{"sub":"u-disabled","preferred_username":"blocked","name":"Blocked User"}`)
+	configureIAMTest(t, srv)
+	h, st := newIAMTestHandler(t)
+	if err := st.DB.Exec("DELETE FROM users").Error; err != nil {
+		t.Fatal(err)
+	}
+
+	first := startIAMTest(t, h, "/api/auth/iam/start")
+	rec := callbackIAMTest(h, first.rawState, first.cookie)
+	if rec.Code != http.StatusFound {
+		t.Fatalf("first callback status = %d body=%s", rec.Code, rec.Body.String())
+	}
+	user, ok := st.UserByLoginName("blocked")
+	if !ok {
+		t.Fatal("first IAM login must provision the account")
+	}
+	if _, err := st.SetUserDisabled(user.ID, true, "admin"); err != nil {
+		t.Fatal(err)
+	}
+
+	second := startIAMTest(t, h, "/api/auth/iam/start")
+	rec = callbackIAMTest(h, second.rawState, second.cookie)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("disabled callback status = %d, want a redirect to the login page", rec.Code)
+	}
+	if got := rec.Header().Get("Location"); got != "/login.html?iam_error=account_disabled" {
+		t.Fatalf("disabled redirect = %q", got)
+	}
+	if iamResponseCookie(rec, authCookieName) != nil {
+		t.Fatal("a disabled account must not receive a platform session")
+	}
+}

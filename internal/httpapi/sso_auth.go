@@ -33,6 +33,7 @@ var (
 	errSSOAccountLinked   = errors.New("sso account is already linked to another identity")
 	errSSOLinkDisabled    = errors.New("sso linking existing accounts is disabled")
 	errSSOAccountMissing  = errors.New("sso account is missing")
+	errSSOAccountDisabled = errors.New("sso account is disabled")
 	errSSOProvision       = errors.New("sso account provisioning failed")
 )
 
@@ -132,6 +133,11 @@ func (h *authHandlers) ssoStoredUser(userID int64) (*auth.User, error) {
 	if !ok {
 		return nil, errSSOAccountMissing
 	}
+	// A platform administrator who disables an account closes every sign-in
+	// path, including the external identities that bypass the password form.
+	if stored.Disabled() {
+		return nil, errSSOAccountDisabled
+	}
 	user := domainUserToAuth(stored)
 	user.AvatarURL = auth.AvatarURL(stored.LoginName, 100)
 	return user, nil
@@ -160,6 +166,8 @@ func ssoErrorCode(err error) string {
 		return "link_disabled"
 	case errors.Is(err, errSSOAccountMissing):
 		return "account_missing"
+	case errors.Is(err, errSSOAccountDisabled):
+		return "account_disabled"
 	default:
 		return "provision_failed"
 	}

@@ -1,7 +1,7 @@
 import React, { useId } from "react";
 import "./home-welcome.css";
 
-const subtitle = "把想法，变成下一步。";
+const subtitle = "从需求到分步交付。";
 
 function TitleSweep() {
   const identity = useId().replaceAll(":", "");

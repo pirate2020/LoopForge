@@ -51,6 +51,7 @@ type AssistantActivityEvent struct {
 }
 
 type AssistantMessage struct {
+	KnowledgeReads []KnowledgeRead          `json:"knowledgeReads,omitempty"`
 	Assets         []AssistantAssetRef      `json:"assets,omitempty"`
 	RunIDs         []string                 `json:"runIds,omitempty"`
 	Activity       []AssistantActivityEvent `json:"activity,omitempty"`
@@ -68,6 +69,8 @@ type AssistantMessage struct {
 	Content        string                   `json:"content"`
 	References     []AssistantReference     `json:"references,omitempty"`
 	Attachments    []AssistantAttachment    `json:"attachments,omitempty"`
+	// ActivityRef identifies the full trace in compact HTTP responses.
+	ActivityRef string `json:"activityRef,omitempty"`
 	// Unfinished names why a reply stopped early (stopped, failed, timed out
 	// or interrupted). The reply keeps its partial answer and activity.
 	Unfinished   string            `json:"unfinished,omitempty"`
@@ -90,6 +93,9 @@ type AssistantReference struct {
 	Name        string `json:"name,omitempty"`
 	ProjectID   string `json:"projectId,omitempty"`
 	ProjectName string `json:"projectName,omitempty"`
+	// Missing marks a stored schedule reference whose target asset was deleted,
+	// unshared, or is no longer visible to the schedule's project.
+	Missing bool `json:"missing,omitempty"`
 	// Element describes a page element the user picked in the native
 	// preview (Type "element"); it is the user's own context, not an object
 	// the platform looks up.
@@ -179,6 +185,8 @@ func (s AssistantSession) Mode() string {
 }
 
 type AssistantSession struct {
+	KnowledgeRestricted   bool                      `json:"knowledgeRestricted,omitempty"`
+	KnowledgeRefs         []KnowledgeRef            `json:"knowledgeRefs,omitempty"`
 	ExecutionTarget       *AssistantExecutionTarget `json:"executionTarget,omitempty"`
 	ExecutionTargetLocked bool                      `json:"executionTargetLocked"`
 	RuntimeMode           string                    `json:"runtimeMode,omitempty"`
@@ -256,6 +264,7 @@ type AssistantProjectCredentialObservation struct {
 }
 
 type AssistantTask struct {
+	Language             string                `json:"language,omitempty"`
 	Notifications        []NotificationBinding `json:"notifications,omitempty"`
 	NotificationSnapshot []NotificationBinding `json:"notificationSnapshot,omitempty"`
 	NotificationResult   string                `json:"notificationResult,omitempty"`
